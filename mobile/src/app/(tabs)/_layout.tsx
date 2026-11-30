@@ -9,7 +9,9 @@ export default function TabsLayout() {
   const unread = useUnreadCount();
 
   return (
-    <NativeTabs tintColor={colors.primary}>
+    // On iOS 18 and older the tab bar turns see-through at the edge of a list, so listings show behind
+    // the labels: keep it solid page green there. iOS 26 and later draw their own glass bar and ignore both.
+    <NativeTabs tintColor={colors.primary} backgroundColor={colors.page} disableTransparentOnScrollEdge>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Browse</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="square.grid.2x2" />
