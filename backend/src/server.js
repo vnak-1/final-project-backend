@@ -12,7 +12,7 @@ import { isCloudinaryConfigured } from "./services/cloudinary.js";
 import { isStripeConfigured } from "./services/stripe.js";
 import { isTelegramConfigured, startTelegramPolling } from "./services/telegram.js";
 import { startTunnelWatch } from "./services/tunnel.js";
-import { isEmailConfigured } from "./utils/email.js";
+import { emailProvider } from "./utils/email.js";
 import { toMeetup } from "./utils/meetups.js";
 import { notifyAuctionClosed, notifyMeetupReminder } from "./utils/notify.js";
 import { handleBotUpdate, setUpBotCommands } from "./utils/telegramBot.js";
@@ -21,7 +21,7 @@ app.listen(config.port, () => {
   console.log(`UniSwap API running on http://localhost:${config.port}`);
   // Which optional services are switched on (each needs its keys in .env).
   const onOff = (enabled) => (enabled ? "on" : "off");
-  console.log(`  email ${onOff(isEmailConfigured)} · photos ${isCloudinaryConfigured ? "Cloudinary" : "local disk"}`
+  console.log(`  email ${emailProvider === "brevo" ? "Brevo" : onOff(emailProvider)} · photos ${isCloudinaryConfigured ? "Cloudinary" : "local disk"}`
     + ` · card payments ${onOff(isStripeConfigured)} · KHQR ${onOff(isBakongConfigured)}`
     + ` · Telegram ${onOff(isTelegramConfigured)} · assistant ${assistantModel?.name ?? "off"}`);
 });

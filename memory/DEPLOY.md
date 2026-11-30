@@ -14,7 +14,7 @@ local `backend/.env`, which git ignores).
 | KHQR payments (real money) | Bakong (National Bank of Cambodia) | `BAKONG_TOKEN` |
 | Telegram alerts | @BotFather | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` |
 | Ask UniSwap and Fill in from photo | Groq (free, no card) and Google AI Studio (Gemini, free) | `GROQ_API_KEY`, `GEMINI_API_KEY` |
-| Email | Gmail App Password | `SMTP_USER`, `SMTP_PASS` |
+| Email | Brevo (free, 300 emails a day) on Render; Gmail App Password on the laptop | `BREVO_API_KEY`, `EMAIL_FROM` (laptop: `SMTP_USER`, `SMTP_PASS`) |
 
 Each optional service (Cloudinary, Stripe, Bakong, Telegram, Groq or Gemini, email) stays switched off until its keys
 are set. When the API starts, its log shows which ones are on, e.g.
@@ -55,7 +55,8 @@ disk on every restart.
 1. Push your branch to GitHub first (Render deploys from GitHub).
 2. render.com → **New** → **Blueprint** → connect GitHub → pick the repository and branch. Set the
    **Blueprint Path** to `memory/render.yaml` (it is not at the repository's root, where Render looks
-   by default). Render reads it and creates the `uniswap-api` service.
+   by default). Render reads it and creates the `uniswap-api` service in Singapore, next to the
+   Supabase database. Render cannot move a service to another region later.
 3. Fill in the values it asks for. Leave `FRONTEND_ORIGIN` as `http://localhost:3000` for now (you
    get the real value in step 4). Leave Stripe and Telegram empty if you have not set them up yet.
 4. When the deploy finishes, open `https://<your-service>.onrender.com/api/health`. It should show
@@ -65,11 +66,19 @@ The free plan sleeps after 15 minutes without visitors, and the first request af
 about a minute. While it sleeps, ended auctions are closed and Telegram messages are picked up as
 soon as it wakes. Bids are always refused after the end time.
 
+**Keep it awake (free):** at cron-job.org, create a job that opens
+`https://<your-service>.onrender.com/api/health` every 10 minutes. Ping this real route, not
+`/robots.txt` (Render answers that one itself while the service sleeps, so it never wakes it).
+Render gives 750 free hours per account per month, and one service that never sleeps uses at most
+744, so keep only this one free service awake on the account.
+
 ## 4. Website: Vercel
 
 1. vercel.com → **Add New** → **Project** → import the same repository.
 2. Set **Root Directory** to `frontend`. This is important, because the repo has two apps.
 3. Under **Environment Variables** add `API_URL` = your Render URL (no trailing slash).
+   `frontend/vercel.json` runs the website's server code in Singapore (`sin1`), next to the API.
+   The free plan allows one region. If a deploy fails with a region error, delete that file.
 4. Deploy. Copy the site's URL, then go back to Render → **Environment** → set `FRONTEND_ORIGIN`
    to it. Render redeploys. Links in emails and Telegram now point to the live site.
 
@@ -117,14 +126,27 @@ never holds it; it only asks Bakong whether the QR was paid, then marks the item
 Only one running copy of the API can listen to a bot. If you test locally with the same token
 while Render is running, one of them will log polling errors, so use a second bot for local testing.
 
-## 8. Email: Gmail
+## 8. Email: Brevo (on Render) and Gmail (on the laptop)
 
-School Outlook accounts cannot send email from apps. Use a Gmail account:
+Render's free plan blocks the email ports (25, 465 and 587) since September 2025, so the API on
+Render sends email through Brevo's web API instead. When `BREVO_API_KEY` is set, the API uses
+Brevo; without it, it uses SMTP. The laptop can keep Gmail.
 
-1. Turn on 2-Step Verification.
-2. Go to Google Account → Security → **App passwords** and create one.
-3. Set `SMTP_USER` to the Gmail address and `SMTP_PASS` to the 16-character app password.
-   Recipients can still be `.edu.kh`.
+1. Sign up at brevo.com (free plan: 300 emails a day).
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: your Gmail address. Brevo emails
+   it a code to confirm it.
+3. **SMTP & API → API keys → Generate a new API key**. Copy it once; Brevo does not show it again.
+4. In Render, set `BREVO_API_KEY` to the key and `EMAIL_FROM` to `UniSwap <your Gmail address>`.
+5. Test from the laptop before you deploy: put the same two lines in `backend/.env`, then run
+   `npm run email:test -- you@aupp.edu.kh` and look in the inbox **and** the Junk folder.
+
+A Gmail address cannot be authenticated by Brevo, so Brevo shows a `brevosend.com` sender address
+instead of the Gmail one. If school Outlook sends these emails to Junk, the fix is a cheap domain of
+your own, authenticated in Brevo (Senders, Domains & Dedicated IPs → Domains).
+
+**Laptop (Gmail SMTP):** turn on 2-Step Verification, create an **App password** (Google Account →
+Security), and set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` to the Gmail address and
+`SMTP_PASS` to the 16-character app password. School Outlook accounts cannot send email from apps.
 
 Until email is set up, nobody can finish signing up or reset a password on Render: `render.yaml` sets
 `NODE_ENV=production`, so the sign-up code and the reset link are never printed in the log. Set up
@@ -135,7 +157,8 @@ email first.
 - [ ] `https://<render-url>/api/health` → `{"status":"ok"}`
 - [ ] The Render log shows the services you expect switched on
 - [ ] The Vercel site lists the demo listings (so the database and `API_URL` are right)
-- [ ] Register with an `@aupp.edu.kh` email, receive the 6-digit code by email, type it, and log in
+- [ ] Register with an `@aupp.edu.kh` email, receive the 6-digit code by email (check Junk too), type it, and log in
+- [ ] cron-job.org shows the `/api/health` ping succeeding every 10 minutes
 - [ ] Post a listing with two photos: both image URLs start with `https://res.cloudinary.com/`
 - [ ] Pay for an item with the test card: it becomes sold, and the seller and buyer get emails
 - [ ] (API running in Cambodia) Pay a $0.01 item by KHQR: it becomes sold within a few seconds

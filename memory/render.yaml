@@ -7,6 +7,8 @@ services:
     name: uniswap-api
     runtime: node
     plan: free
+    # Next to the Supabase database (Singapore). Render cannot move a service to another region later.
+    region: singapore
     rootDir: backend
     buildCommand: npm ci
     # start:prod reads settings from Render's environment instead of a .env file.
@@ -23,13 +25,10 @@ services:
         generateValue: true
       - key: FRONTEND_ORIGIN # your Vercel URL, e.g. https://uniswap.vercel.app
         sync: false
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "465"
-      - key: SMTP_USER
+      # Email goes through Brevo's web API: Render's free plan blocks the SMTP ports (25, 465, 587).
+      - key: BREVO_API_KEY # Brevo -> SMTP & API -> API keys (see DEPLOY.md, section 8)
         sync: false
-      - key: SMTP_PASS # Gmail App Password
+      - key: EMAIL_FROM # the sender confirmed on Brevo's Senders page, e.g. UniSwap <you@gmail.com>
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
         sync: false

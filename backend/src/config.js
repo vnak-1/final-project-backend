@@ -23,6 +23,11 @@ export const config = {
     pass: process.env.SMTP_PASS,
     from: process.env.EMAIL_FROM ?? `UniSwap <${process.env.SMTP_USER}>`,
   },
+  // Optional: send email through Brevo's web API instead of SMTP (the hosted API must; see utils/email.js).
+  // It sends from EMAIL_FROM, which must be a sender confirmed on Brevo's Senders page.
+  brevo: {
+    apiKey: process.env.BREVO_API_KEY || undefined,
+  },
   // Optional services. Each one stays switched off until its keys are set (see .env.example).
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,

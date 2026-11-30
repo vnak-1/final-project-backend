@@ -2,14 +2,36 @@ import nodemailer from "nodemailer";
 import { config } from "../config.js";
 import { CODE_MINUTES } from "./verificationCode.js";
 
-// Sends email through the SMTP account set in .env: school Outlook (Microsoft 365) or Gmail.
+// Sends email in one of two ways:
+// - Brevo's web API (HTTPS), when BREVO_API_KEY is set. The hosted API needs this: Render's free plan
+//   blocks the email ports 25, 465 and 587 (since September 2025), so SMTP cannot work there.
+// - SMTP (Gmail, or school Outlook), when SMTP_HOST, SMTP_USER and SMTP_PASS are set. The laptop uses this.
 const { host, port, user, pass, from } = config.smtp;
+const brevoApiKey = config.brevo.apiKey;
 
-export const isEmailConfigured = Boolean(host && user && pass);
+/** "brevo", "smtp", or null while email is switched off. Brevo wins when both are set. */
+export const emailProvider = brevoApiKey ? "brevo" : host && user && pass ? "smtp" : null;
+export const isEmailConfigured = emailProvider !== null;
+
+/** Reads EMAIL_FROM ("UniSwap <a@b.com>" or just "a@b.com") into the { name, email } Brevo wants, or null. */
+export function parseSender(value) {
+  const match = /^(?:"?([^"<>]*?)"?\s*<([^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>|([^\s<>@]+@[^\s<>@]+\.[^\s<>@]+))$/
+    .exec(String(value ?? "").trim());
+  if (!match) return null;
+  return { name: match[1]?.trim() || "UniSwap", email: match[2] ?? match[3] };
+}
+
+// Brevo only sends from an address that was confirmed on its Senders page. Without SMTP_USER the
+// default EMAIL_FROM is "UniSwap <undefined>", so say what is missing now, not on the first sign-up.
+const brevoSender = emailProvider === "brevo" ? parseSender(from) : null;
+if (emailProvider === "brevo" && !brevoSender) {
+  throw new Error("BREVO_API_KEY is set, so EMAIL_FROM must name the sender confirmed in Brevo, "
+    + "e.g. EMAIL_FROM=UniSwap <you@gmail.com>.");
+}
 
 // Port 465 uses TLS from the first byte. Other ports (587) start plain and upgrade with STARTTLS;
 // requireTLS refuses to send the password at all if that upgrade fails.
-export const transporter = isEmailConfigured
+export const transporter = emailProvider === "smtp"
   ? nodemailer.createTransport({
     host,
     port,
@@ -20,10 +42,39 @@ export const transporter = isEmailConfigured
   : null;
 
 export async function sendEmail({ to, subject, text, html }) {
+  if (emailProvider === "brevo") return sendWithBrevo({ to, subject, text, html });
   if (!transporter) {
-    throw new Error("Email is not configured. Set SMTP_HOST, SMTP_USER and SMTP_PASS in .env.");
+    throw new Error("Email is not configured. Set BREVO_API_KEY, or SMTP_HOST, SMTP_USER and SMTP_PASS, in .env.");
   }
   return transporter.sendMail({ from, to, subject, text, html });
+}
+
+const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
+
+// Brevo's transactional email API: one HTTPS request per email, plain fetch, no extra package.
+async function sendWithBrevo({ to, subject, text, html }) {
+  const response = await fetch(BREVO_SEND_URL, {
+    method: "POST",
+    headers: { "api-key": brevoApiKey, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: brevoSender,
+      to: [{ email: to }],
+      subject,
+      textContent: text,
+      // Brevo wants an HTML body, so a text-only email gets its text as HTML.
+      htmlContent: html ?? `<p>${escapeHtml(text ?? "").replace(/\n/g, "<br>")}</p>`,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    // Brevo says why in `message`, e.g. a wrong key or a sender that was never confirmed.
+    // `response` is where the callers look for the mail server's own explanation (as with SMTP).
+    const error = new Error(`Brevo refused the email (${response.status}): ${body.message ?? response.statusText}`);
+    error.response = error.message;
+    throw error;
+  }
+  return { messageId: body.messageId };
 }
 
 // Names are typed by users, so they are escaped before going into HTML.
