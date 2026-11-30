@@ -45,6 +45,18 @@
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "04a80338-c0d4-455e-a5bb-f5bd8db75720"
+      }
+    },
+    "owner": "jack88k",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/04a80338-c0d4-455e-a5bb-f5bd8db75720"
     }
   }
 }

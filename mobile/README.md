@@ -67,6 +67,25 @@ The first time, Expo installs the Expo Go app in the simulator.
 3. In `mobile/.env`, set `EXPO_PUBLIC_API_URL=http://<laptop-ip>:4000` (find the IP with `ipconfig getifaddr en0`).
 4. Run `npx expo start` again and scan the QR code with the phone camera.
 
+### Without the laptop (EAS Update)
+
+The app is also published on Expo's servers, so Expo Go can open it with no laptop and no `expo start`.
+It uses the live API: `EXPO_PUBLIC_API_URL=https://uniswap-api-7zaf.onrender.com` is set in the EAS
+`production` environment (`npx eas-cli@latest env:list --environment production`).
+
+- **Open it:** sign in to Expo Go with the project owner's Expo account. Since May 2026, Expo Go opens
+  EAS updates only for the project's owner and the members of its Expo organization. Then scan the QR
+  code on the update page at expo.dev, or open
+  `exp://u.expo.dev/04a80338-c0d4-455e-a5bb-f5bd8db75720?runtime-version=exposdk%3A58.0.0&channel-name=production`.
+- **Publish a new version** after a change:
+
+  ```bash
+  npx eas-cli@latest update --channel production --environment production --message "<what changed>"
+  ```
+
+- `runtimeVersion` uses the `sdkVersion` policy (`exposdk:58.0.0`) on purpose: Expo Go opens only
+  updates with that runtime. After an Expo SDK upgrade, publish again.
+
 ## Where things are
 
 - `src/app/`: one file is one screen (Expo Router, like the Next.js App Router).
