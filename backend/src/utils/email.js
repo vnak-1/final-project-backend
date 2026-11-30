@@ -7,7 +7,27 @@ import { CODE_MINUTES } from "./verificationCode.js";
 //   blocks the email ports 25, 465 and 587 (since September 2025), so SMTP cannot work there.
 // - SMTP (Gmail, or school Outlook), when SMTP_HOST, SMTP_USER and SMTP_PASS are set. The laptop uses this.
 const { host, port, user, pass, from } = config.smtp;
-const brevoApiKey = config.brevo.apiKey;
+
+/**
+ * Brevo's "API Keys & MCP" page can give an MCP key: base64 of {"api_key":"xkeysib-..."}. It holds a
+ * normal API key, so both forms are accepted. Anything else is returned unchanged.
+ */
+export function unwrapBrevoKey(value) {
+  if (!value || value.startsWith("xkeysib-")) return value;
+  try {
+    const inner = JSON.parse(Buffer.from(value, "base64").toString("utf8"))?.api_key;
+    if (typeof inner === "string" && inner.startsWith("xkeysib-")) return inner;
+  } catch {
+    // not a wrapped key
+  }
+  return value;
+}
+const brevoApiKey = unwrapBrevoKey(config.brevo.apiKey);
+// The SMTP key (xsmtpsib-...) sits on the same Brevo page, but the web API refuses it ("Key not found").
+if (brevoApiKey?.startsWith("xsmtpsib-")) {
+  throw new Error("BREVO_API_KEY is Brevo's SMTP key (xsmtpsib-...). Use an API key (xkeysib-...) "
+    + "from Brevo -> Settings -> SMTP & API -> API Keys.");
+}
 
 /** "brevo", "smtp", or null while email is switched off. Brevo wins when both are set. */
 export const emailProvider = brevoApiKey ? "brevo" : host && user && pass ? "smtp" : null;

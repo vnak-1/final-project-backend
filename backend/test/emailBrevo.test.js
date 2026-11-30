@@ -66,3 +66,12 @@ test("EMAIL_FROM is read with or without a name", () => {
   assert.equal(email.parseSender("UniSwap <undefined>"), null);
   assert.equal(email.parseSender(""), null);
 });
+
+test("Brevo's MCP key (base64 of {\"api_key\": ...}) is unwrapped to the API key inside it", () => {
+  const apiKey = "xkeysib-0123456789abcdef";
+  const mcpKey = Buffer.from(JSON.stringify({ api_key: apiKey })).toString("base64");
+  assert.equal(email.unwrapBrevoKey(mcpKey), apiKey);
+  assert.equal(email.unwrapBrevoKey(apiKey), apiKey);
+  assert.equal(email.unwrapBrevoKey("not-a-brevo-key"), "not-a-brevo-key");
+  assert.equal(email.unwrapBrevoKey(undefined), undefined);
+});
