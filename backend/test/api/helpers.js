@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 
 // Switched off in tests, so a test run never sends email or Telegram messages, or calls Stripe, Bakong, Groq or Gemini.
 const OUTSIDE_SERVICES = [
-  "SMTP_HOST", "SMTP_USER", "SMTP_PASS",
+  "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "BREVO_API_KEY",
   "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "BAKONG_TOKEN",
   "TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME",
   "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET",
